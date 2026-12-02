@@ -59,59 +59,112 @@ def _parse_arguments(desc, args):
                         help='Output dimension of embedding')
     parser.add_argument('--n_epochs_init', default=MuseCoEmbeddingGenerator.N_EPOCHS_INIT, type=int,
                         help='# of init training epochs (for muse algorithm)')
-    parser.add_argument('--n_epochs', default=EmbeddingGenerator.N_EPOCHS, type=int,
-                        help='# of training epochs')
+    parser.add_argument(
+        "--n_epochs", type=int, help="Number of training epochs"
+    )
     parser.add_argument('--jackknife_percent', default=EmbeddingGenerator.JACKKNIFE_PERCENT, type=float,
                         help='Percentage of data to withhold from training'
                              'a value of 0.1 means to withhold 10 percent of the data')
-    parser.add_argument('--dropout', default=EmbeddingGenerator.DROPOUT, type=float,
-                        help='Percentage to use fo dropout layers in neural network')
+    parser.add_argument(
+        "--dropout", type=float, help="Dropout probability"
+    )
     parser.add_argument('--k', default=EmbeddingGenerator.K, type=int,
                         help='Number of neighbors for clustering.')
-    parser.add_argument('--l2_norm', action='store_true',
-                        help='If set, L2 normalize coembeddings (for proteinprojector algorithm, formerly proteingps)')
-    parser.add_argument('--lambda_reconstruction', type=float, default=1.0,
-                        help='Weight for reconstruction loss (for proteinprojector algorithm, formerly proteingps) '
-                             '(default: 1.0)')
+    normalization = parser.add_mutually_exclusive_group()
+    normalization.add_argument(
+        "--l2_norm", action="store_true", default=None,
+        help="Enable L2 normalization (ProteinProjector or ProMERGE)"
+    )
+    normalization.add_argument(
+        "--no_l2_norm", dest="l2_norm", action="store_false",
+        help="Disable L2 normalization (ProteinProjector or ProMERGE)"
+    )
+    parser.add_argument(
+        "--lambda_reconstruction", type=float, default=1.0,
+        help="Weight for reconstruction loss (ProteinProjector or "
+             "ProMERGE, default: 1.0)"
+    )
     parser.add_argument('--lambda_l2', type=float, default=0.001,
                         help='Weight for L2 regularization (for proteinprojector algorithm, formerly proteingps) '
                              '(default: 0.001)')
-    parser.add_argument('--lambda_triplet', type=float, default=1.0,
-                        help='Weight for triplet loss (for proteinprojector algorithm, formerly proteingps) '
-                             '(default: 1.0)')
+    parser.add_argument(
+        "--lambda_triplet", type=float,
+        help="Weight for triplet loss (ProteinProjector or ProMERGE)"
+    )
     parser.add_argument('--mean_losses', action='store_true',
                         help='If set, use mean of losses otherwise sum (for proteinprojector algorithm, '
                              'formerly proteingps)')
-    parser.add_argument('--batch_size', type=int, default=16,
-                        help='Batch size for training (for proteinprojector algorithm, formerly proteingps) '
-                             '(default: 16)')
-    parser.add_argument('--triplet_margin', type=float, default=1.0,
-                        help='Margin for triplet loss (for proteinprojector algorithm, formerly proteingps) '
-                             '(default: 1.0)')
-    parser.add_argument('--learn_rate', type=float, default=1e-4,
-                        help='Learning rate for optimizer (for proteinprojector algorithm, formerly proteingps) '
-                             '(default: 1e-4)')
+    parser.add_argument(
+        "--batch_size", type=int, help="Batch size for training"
+    )
+    parser.add_argument(
+        "--triplet_margin", type=float, help="Margin for triplet loss"
+    )
+    parser.add_argument(
+        "--learn_rate", type=float, help="Optimizer learning rate"
+    )
     parser.add_argument('--hidden_size_1', type=int, default=512,
                         help='Size of first hidden layer (for proteinprojector algorithm, formerly proteingps) '
                              '(default: 512)')
     parser.add_argument('--hidden_size_2', type=int, default=256,
                         help='Size of second hidden layer (for proteinprojector algorithm, formerly proteingps) '
                              '(default: 256)')
-    parser.add_argument('--save_update_epochs', action='store_true',
-                        help='If set, save model state at specified epoch intervals (for proteinprojector algorithm, '
-                             'formerly proteingps)')
+    parser.add_argument(
+        "--save_update_epochs", action="store_true",
+        help="Save model state at epoch intervals (ProteinProjector or "
+             "ProMERGE)"
+    )
     parser.add_argument('--negative_from_batch', action='store_true',
                         help='If set, use negative samples from same batch for triplet loss '
                              '(for proteinprojector algorithm, formerly proteingps)')
-    parser.add_argument('--lambda_disentangle', type=float, default=1.0,
-                        help='Weight for disentanglement loss '
-                        '(for ProMERGE algorithm) (default: 1.0)')
-    parser.add_argument('--lambda_l2_disentangle', type=float, default=0.0,
-                        help='Weight for L2 regularization on disentanglement layers '
-                        '(for ProMERGE algorithm) (default: 0.0)')
-    parser.add_argument('--lambda_var', type=float, default=0.1,
-                        help='Weight for variance loss regularization '
-                        '(for ProMERGE algorithm) (default: 0.1)')
+    promerge_args = parser.add_argument_group("ProMERGE options")
+    promerge_args.add_argument(
+        "--contexts", nargs=2, metavar=("BASE", "QUERY"),
+        help="Context names in input labels, in base then query order "
+             "(default: base query). Input labels use MODALITY-CONTEXT."
+    )
+    promerge_args.add_argument(
+        "--modalities", nargs="+", metavar="MODALITY",
+        help="Modality names in training order (default: input order)"
+    )
+    promerge_args.add_argument(
+        "--disentangle_method", choices=("CLUB", "MINE", "subtract"),
+        default="CLUB", help="Disentanglement method (default: CLUB)"
+    )
+    promerge_args.add_argument(
+        "--lambda_mi", "--lambda_disentangle", type=float, default=0.1,
+        help="Weight for mutual information loss (default: 0.1)"
+    )
+    promerge_args.add_argument(
+        "--lambda_replay", type=float, default=5.0,
+        help="Weight for base decoder replay loss (default: 5.0)"
+    )
+    promerge_args.add_argument(
+        "--lambda_var", type=float, default=1.0,
+        help="Weight for variance regularization (default: 1.0)"
+    )
+    promerge_args.add_argument(
+        "--lambda_mean", type=float, default=1.0,
+        help="Weight for mean offset regularization (default: 1.0)"
+    )
+    promerge_args.add_argument(
+        "--align_inputs", choices=("procrustes", "none"),
+        default="procrustes",
+        help="Input alignment (default: procrustes)"
+    )
+    promerge_args.add_argument(
+        "--impute_method",
+        choices=("cross_decoder", "mean_noise", "none"),
+        default="cross_decoder",
+        help="Impute missing query modalities (default: cross_decoder)"
+    )
+    promerge_args.add_argument(
+        "--load_base",
+        help="Directory containing a trained base context"
+    )
+    promerge_args.add_argument(
+        "--seed", type=int, help="Random seed for ProMERGE training"
+    )
     parser.add_argument('--fake_embedding', action='store_true',
                         help='If set, generate fake coembeddings')
     parser.add_argument('--provenance',
@@ -151,7 +204,21 @@ def _parse_arguments(desc, args):
                         version=('%(prog)s ' +
                                  cellmaps_coembedding.__version__))
 
-    return parser.parse_args(args)
+    parsed = parser.parse_args(args)
+    if parsed.algorithm != "promerge":
+        defaults = {
+            "n_epochs": EmbeddingGenerator.N_EPOCHS,
+            "dropout": EmbeddingGenerator.DROPOUT,
+            "l2_norm": False,
+            "lambda_triplet": 1.0,
+            "batch_size": 16,
+            "triplet_margin": 1.0,
+            "learn_rate": 1e-4,
+        }
+        for name, value in defaults.items():
+            if getattr(parsed, name) is None:
+                setattr(parsed, name, value)
+    return parsed
 
 
 def main(args):
@@ -281,31 +348,39 @@ def main(args):
                                                      hidden_size_2=theargs.hidden_size_2,
                                                      save_update_epochs=theargs.save_update_epochs,
                                                      negative_from_batch=theargs.negative_from_batch)
-            elif theargs.algorithm == 'promerge':
-                gen = ProMERGECoEmbeddingGenerator(dimensions=theargs.latent_dimension,
-                                                   ppi_embeddingdir=theargs.ppi_embeddingdir,
-                                                   image_embeddingdir=theargs.image_embeddingdir,
-                                                   n_epochs=theargs.n_epochs,
-                                                   dropout=theargs.dropout,
-                                                   l2_norm=theargs.l2_norm,
-                                                   outdir=os.path.abspath(theargs.outdir),
-                                                   embeddings=theargs.embeddings,
-                                                   embedding_names=theargs.embedding_names,
-                                                   batch_size=theargs.batch_size,
-                                                   triplet_margin=theargs.triplet_margin,
-                                                   mean_losses=theargs.mean_losses,
-                                                   learn_rate=theargs.learn_rate,
-                                                   hidden_size_1=theargs.hidden_size_1,
-                                                   hidden_size_2=theargs.hidden_size_2,
-                                                   save_update_epochs=theargs.save_update_epochs,
-                                                   negative_from_batch=theargs.negative_from_batch,
-
-                                                   lambda_reconstruction=theargs.lambda_reconstruction,
-                                                   lambda_triplet_disentangle=theargs.lambda_triplet,
-                                                   lambda_disentangle=theargs.lambda_disentangle,
-                                                   lambda_l2_disentangle=theargs.lambda_l2_disentangle,
-                                                   lambda_l2_latent=theargs.lambda_l2,
-                                                   lambda_var=theargs.lambda_var)
+            elif theargs.algorithm == "promerge":
+                training_options = (
+                    "n_epochs", "dropout", "l2_norm", "batch_size",
+                    "triplet_margin", "learn_rate", "lambda_triplet",
+                )
+                gen = ProMERGECoEmbeddingGenerator(
+                    dimensions=theargs.latent_dimension,
+                    ppi_embeddingdir=theargs.ppi_embeddingdir,
+                    image_embeddingdir=theargs.image_embeddingdir,
+                    outdir=os.path.abspath(theargs.outdir),
+                    embeddings=theargs.embeddings,
+                    embedding_names=theargs.embedding_names,
+                    contexts=theargs.contexts,
+                    modalities=theargs.modalities,
+                    hidden_size_1=theargs.hidden_size_1,
+                    hidden_size_2=theargs.hidden_size_2,
+                    save_update_epochs=theargs.save_update_epochs,
+                    lambda_reconstruction=theargs.lambda_reconstruction,
+                    lambda_replay=theargs.lambda_replay,
+                    lambda_mi=theargs.lambda_mi,
+                    lambda_var=theargs.lambda_var,
+                    lambda_mean=theargs.lambda_mean,
+                    disentangle_method=theargs.disentangle_method,
+                    align_inputs=theargs.align_inputs,
+                    impute_method=theargs.impute_method,
+                    load_base=theargs.load_base,
+                    seed=theargs.seed,
+                    **{
+                        name: getattr(theargs, name)
+                        for name in training_options
+                        if getattr(theargs, name) is not None
+                    }
+                )
 
         inputdirs = gen.get_embedding_inputdirs()
         return CellmapsCoEmbedder(outdir=theargs.outdir,
